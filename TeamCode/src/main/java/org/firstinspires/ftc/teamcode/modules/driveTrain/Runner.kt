@@ -17,7 +17,7 @@ import kotlin.math.withSign
 @Config
 internal object RUNNER_CONFIG {
     @JvmField
-    var POSITION_WINDOW = 0.15
+    var POSITION_WINDOW = 0.2
 
     @JvmField
     var ANGULAR_WINDOW = toRadians(25.0)
@@ -29,13 +29,13 @@ internal object RUNNER_CONFIG {
     var ANGULAR_SENTRY_TIMER = 5.0
 
     @JvmField
-    var X_REGULATOR = RegParams(kP = 1.7, kD = 0.0)
+    var X_REGULATOR = RegParams(kP = 1.9, kD = 0.1)
 
     @JvmField
-    var Y_REGULATOR = RegParams(kP = 1.7, kD = 0.0)
+    var Y_REGULATOR = RegParams(kP = 1.9, kD = 0.1)
 
     @JvmField
-    var H_REGULATOR = RegParams(kP = 8.5, kD = 0.2)
+    var H_REGULATOR = RegParams(kP = 7.0, kD = 0.15)
 
     @JvmField
     var TARGET_TIMER = 0.01

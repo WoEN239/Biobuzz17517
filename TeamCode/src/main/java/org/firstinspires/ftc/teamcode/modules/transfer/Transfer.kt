@@ -40,10 +40,10 @@ internal object TRANSFER_CONFIG {
     var SHOOT_TIMER = 0.1
 
     @JvmField
-    var FLOWER_UP = 0.43
+    var FLOWER_UP = 0.41
 
     @JvmField
-    var FLOWER_DOWN = 0.78
+    var FLOWER_DOWN = 0.802
 
     @JvmField
     var SHOOT_TIME = 1.5

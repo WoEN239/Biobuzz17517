@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple
 import org.firstinspires.ftc.teamcode.utils.motor.MotorOnly
 
-@Disabled
+//@Disabled
 @TeleOp(group = "tests")
 class DriveTrainDirectionTest: LinearOpMode() {
     override fun runOpMode() {
@@ -22,8 +22,7 @@ class DriveTrainDirectionTest: LinearOpMode() {
         rightForwardMotor.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
         rightBackMotor.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
 
-//        leftBackMotor.direction = DcMotorSimple.Direction.REVERSE
-        leftForwardMotor.direction = DcMotorSimple.Direction.REVERSE
+        leftBackMotor.direction = DcMotorSimple.Direction.REVERSE
         rightBackMotor.direction = DcMotorSimple.Direction.REVERSE
 
         waitForStart()

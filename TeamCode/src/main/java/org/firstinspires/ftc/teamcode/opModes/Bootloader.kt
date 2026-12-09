@@ -3,15 +3,12 @@ package org.firstinspires.ftc.teamcode.opModes
 import com.acmerobotics.dashboard.FtcDashboard
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
 import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerImpl
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
-import com.qualcomm.robotcore.hardware.IMU
-import org.firstinspires.ftc.ftccommon.internal.manualcontrol.parameters.ImuParameters
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil
+import org.firstinspires.ftc.teamcode.collector.AutoMode
 import org.firstinspires.ftc.teamcode.collector.Settings
 import org.firstinspires.ftc.teamcode.collector.StartOrientation
 import org.firstinspires.ftc.teamcode.modules.driveTrain.ODOMETRY_CONFIG
@@ -39,6 +36,9 @@ class Bootloader : LinearOpMode() {
 
         var selectedGameOrientation = Settings.orientation.ordinal
         val orientations = StartOrientation.entries
+
+        var selectedAutoMode = Settings.autoMode.ordinal
+        val autoModes = AutoMode.entries
 
         OpModeManagerImpl.getOpModeManagerOfActivity(AppUtil.getInstance().activity)
             .startActiveOpMode()
@@ -68,7 +68,20 @@ class Bootloader : LinearOpMode() {
                     selectedGameOrientation = orientations.lastIndex
             }
 
+            if(gamepad1.right_bumper){
+                selectedAutoMode++
+                selectedAutoMode %= autoModes.size
+            }
+
+            if(gamepad1.left_bumper){
+                selectedAutoMode--
+
+                if(selectedAutoMode < 0)
+                    selectedAutoMode = autoModes.lastIndex
+            }
+
             telemetry.addLine("selected game orientation ${orientations[selectedGameOrientation]}")
+            telemetry.addLine("selected auto mode ${autoModes[selectedAutoMode]}")
 
             if (isOdometryReseted)
                 telemetry.addLine("odometry reseted")

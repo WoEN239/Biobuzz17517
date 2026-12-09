@@ -19,9 +19,9 @@ import org.firstinspires.ftc.teamcode.utils.units.Vec
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.absoluteValue
-import kotlin.math.atan2
-import kotlin.math.pow
-import kotlin.math.sqrt
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.tan
 
 data class TurretRegulatorParams(
     @JvmField var p: Double,
@@ -82,7 +82,10 @@ internal object TURRET_CONFIG {
     var ROTATE_SERVO_MAX_ANGLE = PI * 1.5
 
     @JvmField
-    var SHOOT_POINT = Vec(11.0 * 2.54 / 100.0, -12.0 * 2.54 / 100.0 - 0.05)
+    var ROTATE_SERVO_MAGIC_K = 1.03
+
+    @JvmField
+    var SHOOT_POINT = Vec(/*11.0 * 2.54 / 100.0*/ 0.25, -12.0 * 2.54 / 100.0 - 0.05)
 
     @JvmField
     var SERVO_MIN_ANGLE = 0.55
@@ -96,10 +99,11 @@ internal object TURRET_CONFIG {
     @JvmField
     var TURRET_POINTS = arrayListOf(
 //        TurretPoint(1.916, 1530.0, 0.96,)
-        TurretPoint(0.84, 1360.0, 0.72, 1.0),
-        TurretPoint(1.207, 1400.0, 0.87, 1.0),
+        TurretPoint(0.711 + (11.0 * 2.54 / 100.0 - 0.25), 1350.0, 0.685, 1.0),
+        TurretPoint(1.24, 1400.0, 0.85, 1.0),
+        TurretPoint(1.79, 1500.0, 0.96, 1.0),
 //        TurretPoint(1.45, 1420.0, 0.88, 1.0),
-        TurretPoint(2.148, 1580.0, 0.96, 1.0)
+        TurretPoint(2.22, 1620.0, 0.96, 1.0)
     )
 
     @JvmField
@@ -109,19 +113,22 @@ internal object TURRET_CONFIG {
     var CALCULATE_STEPS = 4
 
     @JvmField
-    var HEADING_ANGULAR_VELOCITY_COMPENSATE_K = 0.12
+    var HEADING_ANGULAR_VELOCITY_COMPENSATE_K = 0.0
 
     @JvmField
-    var HEADING_FEED_FORWARD = 10.0
+    var HEADING_FEED_FORWARD = 0.0
 
     @JvmField
-    var PULLEY_FEED_FORWARD = 10.0
-
-    @JvmField
-    var HIVE_FACE_POINT = Vec(0.53, -12.0 * 2.54 / 100.0 - 0.05)
+    var HIVE_FACE_POINT = Vec(0.41, -12.0 * 2.54 / 100.0 - 0.05)
 
     @JvmField
     var HIVE_FACE_OFFSET = 0.17
+
+    @JvmField
+    var OFFSET_ALPHA = PI / 6.0
+
+    @JvmField
+    var FEED_FORWARD_SENS = 0.0001
 }
 
 class TurretPoint(
@@ -142,18 +149,17 @@ fun attachTurret(collector: Collector) {
     motor.mode = DcMotor.RunMode.RUN_USING_ENCODER
     motor.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
 
-    val rawTurretRotateServo = collector.hardwareMap.get("turretRotateServo") as Servo
+    val rawTurretRotateServo = collector.hardwareMap.get("turretRotateServo") as ServoImplEx
 
-    (rawTurretRotateServo as ServoImplEx).pwmRange = PwmControl.PwmRange(500.0, 2500.0)
+    rawTurretRotateServo.pwmRange = PwmControl.PwmRange(500.0, 2500.0)
 
     val turretRotateServo = CachedServo(rawTurretRotateServo)
+    turretRotateServo.direction = Servo.Direction.REVERSE
 
     val odometryConsumer = collector.eventBus(GetOdometryConsumerEvent()).consumer
 
     var turretAtTarget = false
     var turretOldRotate: Ang? = null
-
-    var turretOldL: Double? = null
 
     val deltaTime = ElapsedTime()
 
@@ -169,15 +175,14 @@ fun attachTurret(collector: Collector) {
     )
 
     var shootOffsetLeft = Vec.ZERO
-
     var shootOffsetRight = Vec.ZERO
 
     collector.gamepad.addGamepad2Listener(GamepadListener({ it.dpadLeftWasPressed() }, {
-        shootOffsetLeft += Vec(3.0 * 2.54 / 100.0, 0.0)
+        shootOffsetLeft += Vec(-3.0 * 2.54 / 100.0, 0.0)
     }))
 
     collector.gamepad.addGamepad2Listener(GamepadListener({ it.dpadRightWasPressed() }, {
-        shootOffsetLeft += Vec(-3.0 * 2.54 / 100.0, 0.0)
+        shootOffsetLeft += Vec(3.0 * 2.54 / 100.0, 0.0)
     }))
 
     collector.gamepad.addGamepad2Listener(GamepadListener({ it.dpadUpWasPressed() }, {
@@ -246,17 +251,23 @@ fun attachTurret(collector: Collector) {
                 TURRET_CONFIG.HIVE_FACE_OFFSET else -TURRET_CONFIG.HIVE_FACE_OFFSET
         )
 
-        val hiveFaceCenter = TURRET_CONFIG.HIVE_FACE_POINT * shootSideMultiplier + shootGamepadOffset
+        val hiveFaceCenter =
+            TURRET_CONFIG.HIVE_FACE_POINT * shootSideMultiplier + shootGamepadOffset
 
         val hiveFacePoint = hiveFaceCenter + hiveFaceOffset
 
         collector.telemetry.drawCircle(aimPoint, 0.05, Color.RED)
         collector.telemetry.drawCircle(hiveFacePoint, 0.05, Color.BLACK)
-        collector.telemetry.drawCircle(turretPoint, 0.05, Color.GREEN)
+
+        val robotInNonShootingArea =
+            turretPoint.x in -TURRET_CONFIG.HIVE_FACE_POINT.x..TURRET_CONFIG.HIVE_FACE_POINT.x
+
+        val robotCalcPoint =
+            if (robotInNonShootingArea) Vec(hiveFacePoint.x, turretPoint.y) else turretPoint
 
         val alpha =
-            (Ang((turretPoint - hiveFacePoint).rot()) - Ang((turretPoint - aimPoint).rot())) *
-                    (if (turretPoint.y > aimPoint.y) 1.0 else -1.0) * -shootSideMultiplier.x
+            (Ang((robotCalcPoint - hiveFacePoint).rot()) - Ang((robotCalcPoint - aimPoint).rot())) *
+                    (if (robotCalcPoint.y > aimPoint.y) 1.0 else -1.0) * -shootSideMultiplier.x
 
         val shootPoint = (if (alpha.angle > 0.0) {
             { aimPoint }
@@ -273,44 +284,31 @@ fun attachTurret(collector: Collector) {
                     return Vec(p1.x + t * (p2.x - p1.x), p1.y + t * (p2.y - p1.y))
                 }
 
-                val i1 =
-                    getIntersection(turretPoint, hiveFacePoint, aimPoint, aimPoint - hiveFaceOffset)
-                val i2 = getIntersection(
-                    turretPoint,
-                    hiveFacePoint,
-                    aimPoint - hiveFaceOffset,
-                    hiveFaceCenter - hiveFaceOffset
+                val a =
+                    PI / 2.0 - TURRET_CONFIG.OFFSET_ALPHA * if (robotCalcPoint.y > aimPoint.y) 1.0 else -1.0
+
+                val k = tan(PI / 2.0 + if (robotCalcPoint.x > 0.0) a else -a)
+                val b = aimPoint.y - aimPoint.x * k
+
+                val p2 = Vec(hiveFaceCenter.x, k * hiveFaceCenter.x + b)
+
+                collector.telemetry.drawCircle(p2, 0.05, Color.BLUE)
+
+                val p = getIntersection(p2, aimPoint, robotCalcPoint, hiveFacePoint)
+
+                Vec(
+                    clamp(p.x, min(p2.x, aimPoint.x), max(p2.x, aimPoint.x)),
+                    clamp(p.y, min(aimPoint.y, p2.y), max(aimPoint.y, p2.y))
                 )
-
-                val p =
-                    if ((i1.x >= i2.x && turretPoint.x < 0) || (i1.x <= i2.x && turretPoint.x > 0)) i2 else i1
-
-                if (turretPoint.x > 0.0)
-                    Vec(
-                        clamp(p.x, aimPoint.x, hiveFaceCenter.x),
-                        clamp(
-                            p.y,
-                            hiveFaceCenter.y - TURRET_CONFIG.HIVE_FACE_OFFSET,
-                            hiveFaceCenter.y + TURRET_CONFIG.HIVE_FACE_OFFSET
-                        )
-                    )
-                else
-                    Vec(
-                        clamp(p.x, hiveFaceCenter.x, aimPoint.x),
-                        clamp(
-                            p.y,
-                            hiveFaceCenter.y - TURRET_CONFIG.HIVE_FACE_OFFSET,
-                            hiveFaceCenter.y + TURRET_CONFIG.HIVE_FACE_OFFSET
-                        )
-                    )
             }
         })()
 
+        collector.telemetry.drawCircle(robotCalcPoint, 0.05, Color.YELLOW)
         collector.telemetry.drawCircle(shootPoint, 0.05, Color.GREEN)
 
         val globalRobotVelocity = odometry.linearVel.turn(odometry.pos.angle())
 
-        val turretPulleyErr = shootPoint - turretPoint
+        val turretPulleyErr = shootPoint - robotCalcPoint
 
         fun calcPont(l: Double): TurretPoint {
             val points = TURRET_CONFIG.TURRET_POINTS
@@ -346,7 +344,7 @@ fun attachTurret(collector: Collector) {
         val dreamShootPoint =
             globalRobotVelocity * -TURRET_CONFIG.PULLEY_VELOCITY_COMPENSATE_K * dream.time + shootPoint
 
-        val dreamErr = dreamShootPoint - turretPoint
+        val dreamErr = dreamShootPoint - robotCalcPoint
 
         val calc = calcPont(dreamErr.l())
 
@@ -367,11 +365,14 @@ fun attachTurret(collector: Collector) {
         val turretRotate = Ang(dreamErr.rot())
 
         turretRotateServo.position = clamp(
-            (odometry.pos.angle - turretRotate + PI).angle +
-                    odometry.angularVel * TURRET_CONFIG.HEADING_ANGULAR_VELOCITY_COMPENSATE_K +
-                    if (turretOldRotate != null) (turretRotate - turretOldRotate!!).angle * -TURRET_CONFIG.HEADING_FEED_FORWARD * dt else 0.0,
+            (turretRotate - odometry.pos.angle + PI).angle +
+                    (if (odometry.angularVel.absoluteValue > TURRET_CONFIG.FEED_FORWARD_SENS)
+                        -odometry.angularVel * TURRET_CONFIG.HEADING_ANGULAR_VELOCITY_COMPENSATE_K
+                    else 0.0) +
+                    (if (turretOldRotate != null && (turretRotate - turretOldRotate!!).toDouble().absoluteValue > TURRET_CONFIG.FEED_FORWARD_SENS)
+                            (turretRotate - turretOldRotate!!).angle * TURRET_CONFIG.HEADING_FEED_FORWARD * dt else 0.0),
             TURRET_CONFIG.MIN_ROTATE.angle, TURRET_CONFIG.MAX_ROTATE.angle
-        ) / TURRET_CONFIG.ROTATE_SERVO_MAX_ANGLE + 0.56
+        ) * TURRET_CONFIG.ROTATE_SERVO_MAGIC_K / TURRET_CONFIG.ROTATE_SERVO_MAX_ANGLE + (1.0 - 0.515)
 
         turretOldRotate = turretRotate
 
