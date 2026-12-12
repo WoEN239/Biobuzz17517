@@ -25,7 +25,7 @@ internal object ACTIONS_CONFIG {
     var FLOWER_SHOOT_REVERS_TIMER = 0.5
 
     @JvmField
-    var FLOWER_SECONDARY_SHOOT_TIMER = 1.0
+    var FLOWER_SECONDARY_SHOOT_TIMER = 0.5
 }
 
 interface IAction {
@@ -201,16 +201,16 @@ class FlowerShootAction(val eventBus: EventBus) : IAction {
     }
 
     override fun update() {
-        if (state == 0 && timer.seconds() > ACTIONS_CONFIG.FLOWER_SHOOT_TIMER) {
-            state = 1
+//        if (state == 0 && timer.seconds() > ACTIONS_CONFIG.FLOWER_SHOOT_TIMER) {
+//            state = 1
+//
+//            eventBus.invoke(SwitchTransferStateEvent(TransferState.REVERSE))
+//        }
 
-            eventBus.invoke(SwitchTransferStateEvent(TransferState.REVERSE))
-        }
-
-        if (state == 1 && timer.seconds() > ACTIONS_CONFIG.FLOWER_SHOOT_TIMER + ACTIONS_CONFIG.FLOWER_SHOOT_REVERS_TIMER) {
-            eventBus.invoke(SwitchTransferStateEvent(TransferState.SHUTTING))
-            state = 2
-        }
+//        if (state == 1 && timer.seconds() > ACTIONS_CONFIG.FLOWER_SHOOT_TIMER + ACTIONS_CONFIG.FLOWER_SHOOT_REVERS_TIMER) {
+//            eventBus.invoke(SwitchTransferStateEvent(TransferState.SHUTTING))
+//            state = 2
+//        }
     }
 
     override fun stop(force: Boolean) {
@@ -218,7 +218,7 @@ class FlowerShootAction(val eventBus: EventBus) : IAction {
     }
 
     override fun isEnd() =
-        state == 2 && timer.seconds() > ACTIONS_CONFIG.FLOWER_SHOOT_TIMER + ACTIONS_CONFIG.FLOWER_SHOOT_REVERS_TIMER + ACTIONS_CONFIG.FLOWER_SECONDARY_SHOOT_TIMER
+        timer.seconds() > ACTIONS_CONFIG.FLOWER_SHOOT_TIMER
 }
 
 class StartEatAction(val eventBus: EventBus) : IAction {

@@ -15,5 +15,5 @@ enum class AutoMode{
 
 object Settings {
     var orientation = StartOrientation.LEFT
-    var autoMode = AutoMode.NON_BRICK
+    var autoMode = AutoMode.BRICK
 }

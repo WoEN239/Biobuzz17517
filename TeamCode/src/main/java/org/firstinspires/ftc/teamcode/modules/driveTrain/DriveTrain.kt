@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple
 import com.qualcomm.robotcore.hardware.Gamepad
 import org.firstinspires.ftc.teamcode.collector.Collector
 import org.firstinspires.ftc.teamcode.collector.RunMode
+import org.firstinspires.ftc.teamcode.modules.transfer.GetShuttingConsumer
 import org.firstinspires.ftc.teamcode.modules.utils.IGamepadListener
 import org.firstinspires.ftc.teamcode.utils.Reg
 import org.firstinspires.ftc.teamcode.utils.RegParams
@@ -18,10 +19,10 @@ import kotlin.math.absoluteValue
 @Config
 internal object DRIVE_TRAIN_CONFIG {
     @JvmField
-    var X_REGULATOR = RegParams(kF = 6.5, kP = 4.0)
+    var X_REGULATOR = RegParams(kF = 6.9, kP = 5.0)
 
     @JvmField
-    var Y_REGULATOR = RegParams(kF = 7.5, kP = 5.0)
+    var Y_REGULATOR = RegParams(kF = 7.7, kP = 6.0)
 
     @JvmField
     var H_REGULATOR = RegParams(kF = 1.2, kP = 1.2)
@@ -34,6 +35,9 @@ internal object DRIVE_TRAIN_CONFIG {
 
     @JvmField
     var W = 0.8
+
+    @JvmField
+    var SHUTTING_DRIVE_SPEED = 0.3
 }
 
 class SetDriveVelEvent(val linearVel: Vec, val angularVel: Double)
@@ -72,6 +76,8 @@ fun attachDriveTrain(collector: Collector) {
     var targetLinearVelocity = Vec.ZERO
     var targetAngularVelocity = 0.0
 
+    var shuttingConsumer: () -> Boolean = {false}
+
     val xRegulator = Reg(DRIVE_TRAIN_CONFIG.X_REGULATOR)
     val yRegulator = Reg(DRIVE_TRAIN_CONFIG.Y_REGULATOR)
     val hRegulator = Reg(DRIVE_TRAIN_CONFIG.H_REGULATOR)
@@ -99,6 +105,11 @@ fun attachDriveTrain(collector: Collector) {
 
             linearPower = Vec(calculate(linearPower.x), calculate(linearPower.y))
             angularPower = calculate(angularPower)
+
+            if(shuttingConsumer.invoke()){
+                linearPower *= DRIVE_TRAIN_CONFIG.SHUTTING_DRIVE_SPEED
+                angularPower *= DRIVE_TRAIN_CONFIG.SHUTTING_DRIVE_SPEED
+            }
 
             targetLinearVelocity = linearPower * DRIVE_TRAIN_CONFIG.MAX_ROBOT_LINEAR_VELOCITY
             targetAngularVelocity = angularPower * DRIVE_TRAIN_CONFIG.MAX_ROBOT_ANGULAR_VELOCITY
@@ -144,6 +155,8 @@ fun attachDriveTrain(collector: Collector) {
         xRegulator.start()
         yRegulator.start()
         hRegulator.start()
+
+        shuttingConsumer = collector.eventBus.invoke(GetShuttingConsumer()).consumer
     }
 
     collector.updateEvent +=

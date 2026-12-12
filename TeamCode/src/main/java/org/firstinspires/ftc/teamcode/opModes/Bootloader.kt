@@ -68,12 +68,12 @@ class Bootloader : LinearOpMode() {
                     selectedGameOrientation = orientations.lastIndex
             }
 
-            if(gamepad1.right_bumper){
+            if(gamepad1.rightBumperWasPressed()){
                 selectedAutoMode++
                 selectedAutoMode %= autoModes.size
             }
 
-            if(gamepad1.left_bumper){
+            if(gamepad1.leftBumperWasPressed()){
                 selectedAutoMode--
 
                 if(selectedAutoMode < 0)
@@ -90,5 +90,6 @@ class Bootloader : LinearOpMode() {
         }
 
         Settings.orientation = orientations[selectedGameOrientation]
+        Settings.autoMode = autoModes[selectedAutoMode]
     }
 }

@@ -61,7 +61,7 @@ data class TurretRegulatorParams(
 @Config
 internal object TURRET_CONFIG {
     @JvmField
-    var REGULATOR = TurretRegulatorParams(250.0, 0.0, 0.0, 17.4)
+    var REGULATOR = TurretRegulatorParams(250.0, 0.0, 0.0, 13.5)
 
     @JvmField
     var PULLEY_VELOCITY = 0.0
@@ -82,7 +82,7 @@ internal object TURRET_CONFIG {
     var ROTATE_SERVO_MAX_ANGLE = PI * 1.5
 
     @JvmField
-    var ROTATE_SERVO_MAGIC_K = 1.03
+    var ROTATE_SERVO_MAGIC_K = 1.05
 
     @JvmField
     var SHOOT_POINT = Vec(/*11.0 * 2.54 / 100.0*/ 0.25, -12.0 * 2.54 / 100.0 - 0.05)
@@ -99,36 +99,36 @@ internal object TURRET_CONFIG {
     @JvmField
     var TURRET_POINTS = arrayListOf(
 //        TurretPoint(1.916, 1530.0, 0.96,)
-        TurretPoint(0.711 + (11.0 * 2.54 / 100.0 - 0.25), 1350.0, 0.685, 1.0),
-        TurretPoint(1.24, 1400.0, 0.85, 1.0),
-        TurretPoint(1.79, 1500.0, 0.96, 1.0),
+        TurretPoint(0.776, 1360.0, 0.67,  7.62 - 6.95),
+        TurretPoint(1.249, 1420.0, 0.85, 6.2 - 5.45),
+        TurretPoint(1.795, 1520.0, 0.96, 6.0 - 5.2),
 //        TurretPoint(1.45, 1420.0, 0.88, 1.0),
-        TurretPoint(2.22, 1620.0, 0.96, 1.0)
+//        TurretPoint(2.22, 1620.0, 0.96, 1.0)
     )
 
     @JvmField
-    var PULLEY_VELOCITY_COMPENSATE_K = 0.0//1.0
+    var PULLEY_VELOCITY_COMPENSATE_K = 1.0
 
     @JvmField
-    var CALCULATE_STEPS = 4
+    var HEADING_ANGULAR_VELOCITY_COMPENSATE_K = 0.0//0.12
 
     @JvmField
-    var HEADING_ANGULAR_VELOCITY_COMPENSATE_K = 0.0
+    var HEADING_FEED_FORWARD = 0.0//10.0
 
     @JvmField
-    var HEADING_FEED_FORWARD = 0.0
-
-    @JvmField
-    var HIVE_FACE_POINT = Vec(0.41, -12.0 * 2.54 / 100.0 - 0.05)
+    var HIVE_FACE_POINT = Vec(0.475, -0.34)
 
     @JvmField
     var HIVE_FACE_OFFSET = 0.17
 
     @JvmField
-    var OFFSET_ALPHA = PI / 6.0
+    var OFFSET_ALPHA = 0.6235987755982988
 
     @JvmField
-    var FEED_FORWARD_SENS = 0.0001
+    var FEED_FORWARD_SENS = 0.001
+
+    @JvmField
+    var SHUTTING_CALCULATE_STEPS = 2
 }
 
 class TurretPoint(
@@ -308,8 +308,6 @@ fun attachTurret(collector: Collector) {
 
         val globalRobotVelocity = odometry.linearVel.turn(odometry.pos.angle())
 
-        val turretPulleyErr = shootPoint - robotCalcPoint
-
         fun calcPont(l: Double): TurretPoint {
             val points = TURRET_CONFIG.TURRET_POINTS
 
@@ -335,21 +333,35 @@ fun attachTurret(collector: Collector) {
             )
         }
 
-        val rawL = turretPulleyErr.l()
-        val l =
-            clamp(rawL, TURRET_CONFIG.TURRET_POINTS.first().l, TURRET_CONFIG.TURRET_POINTS.last().l)
+        val targetPulleyVelocity: Double
+        val targetTurretAngle: Double
 
-        val dream = calcPont(l)
+        fun dreamCalc(calcShootPoint: Vec): Vec {
+            val l = clamp(
+                (calcShootPoint - robotCalcPoint).l(),
+                TURRET_CONFIG.TURRET_POINTS.first().l,
+                TURRET_CONFIG.TURRET_POINTS.last().l
+            )
 
-        val dreamShootPoint =
-            globalRobotVelocity * -TURRET_CONFIG.PULLEY_VELOCITY_COMPENSATE_K * dream.time + shootPoint
+            val dream = calcPont(l)
 
-        val dreamErr = dreamShootPoint - robotCalcPoint
+            return globalRobotVelocity * -TURRET_CONFIG.PULLEY_VELOCITY_COMPENSATE_K * dream.time + shootPoint
+        }
 
-        val calc = calcPont(dreamErr.l())
+        var point = dreamCalc(shootPoint)
 
-        val targetPulleyVelocity = calc.velocity
-        val targetTurretAngle = calc.angle
+        repeat(TURRET_CONFIG.SHUTTING_CALCULATE_STEPS) {
+            point = dreamCalc(point)
+        }
+
+        val pulleyErr = point - robotCalcPoint
+
+        val rawL = pulleyErr.l()
+
+        val calc = calcPont(clamp(rawL, TURRET_CONFIG.TURRET_POINTS.first().l, TURRET_CONFIG.TURRET_POINTS.last().l))
+
+        targetPulleyVelocity = calc.velocity
+        targetTurretAngle = calc.angle
 
         turretAngleServo.position = clamp(
             targetTurretAngle,
@@ -362,7 +374,7 @@ fun attachTurret(collector: Collector) {
         turretAtTarget =
             (motor.velocity - targetPulleyVelocity).absoluteValue < TURRET_CONFIG.PULLEY_AT_TARGET_SENS
 
-        val turretRotate = Ang(dreamErr.rot())
+        val turretRotate = Ang(pulleyErr.rot())
 
         turretRotateServo.position = clamp(
             (turretRotate - odometry.pos.angle + PI).angle +
@@ -370,9 +382,9 @@ fun attachTurret(collector: Collector) {
                         -odometry.angularVel * TURRET_CONFIG.HEADING_ANGULAR_VELOCITY_COMPENSATE_K
                     else 0.0) +
                     (if (turretOldRotate != null && (turretRotate - turretOldRotate!!).toDouble().absoluteValue > TURRET_CONFIG.FEED_FORWARD_SENS)
-                            (turretRotate - turretOldRotate!!).angle * TURRET_CONFIG.HEADING_FEED_FORWARD * dt else 0.0),
+                        (turretRotate - turretOldRotate!!).angle * TURRET_CONFIG.HEADING_FEED_FORWARD * dt else 0.0),
             TURRET_CONFIG.MIN_ROTATE.angle, TURRET_CONFIG.MAX_ROTATE.angle
-        ) * TURRET_CONFIG.ROTATE_SERVO_MAGIC_K / TURRET_CONFIG.ROTATE_SERVO_MAX_ANGLE + (1.0 - 0.515)
+        ) * TURRET_CONFIG.ROTATE_SERVO_MAGIC_K / TURRET_CONFIG.ROTATE_SERVO_MAX_ANGLE + (1.0 - 0.512)
 
         turretOldRotate = turretRotate
 

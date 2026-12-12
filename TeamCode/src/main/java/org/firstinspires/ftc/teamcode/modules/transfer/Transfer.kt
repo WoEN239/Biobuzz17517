@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.util.ElapsedTime
 import org.firstinspires.ftc.teamcode.collector.Collector
 import org.firstinspires.ftc.teamcode.collector.RunMode
 import org.firstinspires.ftc.teamcode.modules.turret.GetTurretAtTargetConsumer
-import org.firstinspires.ftc.teamcode.modules.utils.GamepadListener
 import org.firstinspires.ftc.teamcode.modules.utils.IGamepadListener
 import org.firstinspires.ftc.teamcode.utils.motor.CachedServo
 import org.firstinspires.ftc.teamcode.utils.motor.MotorOnly
@@ -46,7 +45,7 @@ internal object TRANSFER_CONFIG {
     var FLOWER_DOWN = 0.802
 
     @JvmField
-    var SHOOT_TIME = 1.5
+    var SHOOT_TIME = 0.85
 
     @JvmField
     var STOPPING_REVERSE_TIMER = 0.05
@@ -58,6 +57,8 @@ internal object TRANSFER_CONFIG {
 class SwitchTransferStateEvent(val newState: TransferState)
 
 class SwitchFlowerStateEvent(val newState: Boolean)
+
+class GetShuttingConsumer(var consumer: () -> Boolean = {false})
 
 fun attachTransfer(collector: Collector) {
     val flowerServo = collector.hardwareMap.get("flowerServo") as Servo
@@ -95,6 +96,10 @@ fun attachTransfer(collector: Collector) {
 
         stateTimer.reset()
     }
+
+    val shuttingConsumer = { state == TransferState.SHUTTING }
+
+    collector.eventBus.sub(GetShuttingConsumer::class) { it.consumer = shuttingConsumer }
 
     collector.eventBus.sub(SwitchTransferStateEvent::class) {
         switchState(it.newState)
@@ -149,7 +154,7 @@ fun attachTransfer(collector: Collector) {
         when (state) {
             TransferState.REVERSE -> {
                 transferMotor.power = -1.0
-                turretDoorServo.position = TRANSFER_CONFIG.DOOR_SERVO_CLOSE
+                turretDoorServo.position = TRANSFER_CONFIG.DOOR_SERVO_OPEN
             }
 
             TransferState.EAT -> {
