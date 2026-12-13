@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.modules.driveTrain
 
+import androidx.core.math.MathUtils.clamp
 import com.acmerobotics.dashboard.config.Config
 import com.qualcomm.robotcore.hardware.DcMotor
 import com.qualcomm.robotcore.hardware.DcMotorEx
@@ -15,6 +16,7 @@ import org.firstinspires.ftc.teamcode.utils.motor.MotorOnly
 import org.firstinspires.ftc.teamcode.utils.units.Vec
 import kotlin.math.PI
 import kotlin.math.absoluteValue
+import kotlin.math.max
 
 @Config
 internal object DRIVE_TRAIN_CONFIG {
@@ -76,7 +78,7 @@ fun attachDriveTrain(collector: Collector) {
     var targetLinearVelocity = Vec.ZERO
     var targetAngularVelocity = 0.0
 
-    var shuttingConsumer: () -> Boolean = {false}
+    var shuttingConsumer: () -> Boolean = { false }
 
     val xRegulator = Reg(DRIVE_TRAIN_CONFIG.X_REGULATOR)
     val yRegulator = Reg(DRIVE_TRAIN_CONFIG.Y_REGULATOR)
@@ -101,12 +103,13 @@ fun attachDriveTrain(collector: Collector) {
                     )
             angularPower = -gamepadData.right_stick_x.toDouble()
 
-            fun calculate(x: Double) = (1 - DRIVE_TRAIN_CONFIG.W) * x + DRIVE_TRAIN_CONFIG.W * x * x * x
+            fun calculate(x: Double) =
+                (1 - DRIVE_TRAIN_CONFIG.W) * x + DRIVE_TRAIN_CONFIG.W * x * x * x
 
             linearPower = Vec(calculate(linearPower.x), calculate(linearPower.y))
             angularPower = calculate(angularPower)
 
-            if(shuttingConsumer.invoke()){
+            if (shuttingConsumer.invoke()) {
                 linearPower *= DRIVE_TRAIN_CONFIG.SHUTTING_DRIVE_SPEED
                 angularPower *= DRIVE_TRAIN_CONFIG.SHUTTING_DRIVE_SPEED
             }
@@ -170,40 +173,54 @@ fun attachDriveTrain(collector: Collector) {
 //                )
 //            }
 //        } else {
-            {
-                val odometry = odometryConsumer()
+        {
+            val odometry = odometryConsumer()
 
-                val velocityErr = targetLinearVelocity - odometry.linearVel
+            val velocityErr = targetLinearVelocity - odometry.linearVel
 
-                collector.telemetry.addData("target robot vel x", targetLinearVelocity.x)
-                collector.telemetry.addData("target robot vel y", targetLinearVelocity.y)
-                collector.telemetry.addData("target robot angular vel", targetAngularVelocity)
+            collector.telemetry.addData("target robot vel x", targetLinearVelocity.x)
+            collector.telemetry.addData("target robot vel y", targetLinearVelocity.y)
+            collector.telemetry.addData("target robot angular vel", targetAngularVelocity)
 
-                linearPower = Vec(
-                    xRegulator.update(
-                        velocityErr.x,
-                        targetLinearVelocity.x,
-                        collector.battery.currentVoltage
-                    ),
-                    yRegulator.update(
-                        velocityErr.y,
-                        targetLinearVelocity.y,
-                        collector.battery.currentVoltage
-                    )
+            linearPower = Vec(
+                xRegulator.update(
+                    velocityErr.x,
+                    targetLinearVelocity.x,
+                    collector.battery.currentVoltage
+                ),
+                yRegulator.update(
+                    velocityErr.y,
+                    targetLinearVelocity.y,
+                    collector.battery.currentVoltage
                 )
+            )
 
-                val angularPower = hRegulator.update(
+            if(collector.runMode == RunMode.MANUAL) {
+                val absMax = max(linearPower.x.absoluteValue, linearPower.y.absoluteValue)
+
+                if (absMax > collector.battery.currentVoltage)
+                    linearPower = Vec(
+                        linearPower.x / absMax * collector.battery.currentVoltage,
+                        linearPower.y / absMax * collector.battery.currentVoltage
+                    )
+            }
+
+            var angularPower =
+                hRegulator.update(
                     targetAngularVelocity - odometry.angularVel,
                     targetAngularVelocity,
                     collector.battery.currentVoltage
                 )
 
-                setPowers(
-                    collector.battery.voltageToPower(linearPower.x - linearPower.y - angularPower),
-                    collector.battery.voltageToPower(linearPower.x + linearPower.y - angularPower),
-                    collector.battery.voltageToPower(linearPower.x + linearPower.y + angularPower),
-                    collector.battery.voltageToPower(linearPower.x - linearPower.y + angularPower)
-                )
-            }
+            if(collector.runMode == RunMode.MANUAL)
+                angularPower = clamp(angularPower, -collector.battery.currentVoltage, collector.battery.currentVoltage)
+
+            setPowers(
+                collector.battery.voltageToPower(linearPower.x - linearPower.y - angularPower),
+                collector.battery.voltageToPower(linearPower.x + linearPower.y - angularPower),
+                collector.battery.voltageToPower(linearPower.x + linearPower.y + angularPower),
+                collector.battery.voltageToPower(linearPower.x - linearPower.y + angularPower)
+            )
+        }
 //        }
 }

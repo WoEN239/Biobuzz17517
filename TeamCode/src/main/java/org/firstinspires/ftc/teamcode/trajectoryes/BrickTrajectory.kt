@@ -23,8 +23,9 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
     val bus = collector.eventBus
 
 
-    builder.next(WaitAction(3.3))
+    builder.next(WaitAction(3.35))
         .next(ShootAction(bus))
+        .next(WaitAction(0.1))
 //        .next(DriveAction(bus, DriveSegment(Pos(Vec(1.466, -1.126), Ang.ofDeg(-47.0)))))
         .next(StartEatAction(bus))
         .next(DriveAction(bus,DriveSegment(Pos(1.626, -1.7, -PI / 2.0), linearVelConstrain = 0.4 )))
@@ -43,7 +44,7 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
         .next(
             DriveAction(
                 bus, DriveSegment(Pos(Vec(-1.0, -0.7), Ang.ofDeg(-180.0)), positionWindow = 0.5),
-                MoveSegment((Vec(-1.258, -0.57)))
+                MoveSegment((Vec(-1.258, -0.6)))
             )
         )
         .next(WaitAction(0.5))
@@ -53,13 +54,13 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
         .next(
             DriveAction(
                 bus,
-                MoveSegment(Vec(-1.678, -0.57), positionWindow = 1.0)
+                MoveSegment(Vec(-1.678, -0.6), positionWindow = 1.0)
             )
         )
         .next(FlowerShootAction(bus))
-        .next(DriveAction(bus, MoveSegment(Vec(-0.803, -0.903)), MoveSegment(Vec(0.583, -0.903))))
+        .next(DriveAction(bus, MoveSegment(Vec(-0.803, -0.903)), DriveSegment(Pos(0.5, -0.903, -PI / 2.0))))
         .next(StartEatAction(bus))
-        .next(DriveAction(bus, DriveSegment(Pos(0.545, -1.559, -PI / 2.0))))
+        .next(DriveAction(bus, MoveSegment(Vec(0.56, -1.559))))
         .next(WaitAction(1.9))
         .next(StopEatAction(bus))
         .next(DriveAction(bus, MoveSegment(Vec(1.428, -0.918))))
@@ -68,7 +69,7 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
         .next(FlowerUpAction(bus))
         .next(StartEatAction(bus))
         .next(DriveAction(bus, DriveSegment(Pos(0.260, -1.626, PI), positionWindow = 0.5),
-            MoveSegment(Vec(-0.115, -1.623), positionWindow = 0.5)))
+            MoveSegment(Vec(-0.215, -1.623), positionWindow = 0.5)))
         .next(WaitAction(0.2))
         .next(DriveAction(bus, DriveSegment(Pos(1.480, -0.4, 0.0))))
         .next(StopEatAction(bus))
@@ -78,7 +79,7 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
             DriveAction(
                 bus,
                 DriveSegment(Pos(-0.972, -0.25, 0.0), positionWindow = 0.5),
-                DriveSegment(Pos(-1.276, -1.491, PI / 2.0))
+                DriveSegment(Pos(-1.276, -1.91, PI / 2.0))
             )
         )
 

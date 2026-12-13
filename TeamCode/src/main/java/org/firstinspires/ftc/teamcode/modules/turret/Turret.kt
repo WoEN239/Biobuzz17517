@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.Servo
 import com.qualcomm.robotcore.hardware.ServoImplEx
 import com.qualcomm.robotcore.util.ElapsedTime
 import org.firstinspires.ftc.teamcode.collector.Collector
+import org.firstinspires.ftc.teamcode.collector.RunMode
 import org.firstinspires.ftc.teamcode.modules.driveTrain.GetOdometryConsumerEvent
 import org.firstinspires.ftc.teamcode.modules.utils.GamepadListener
 import org.firstinspires.ftc.teamcode.utils.motor.CachedMotor
@@ -61,7 +62,7 @@ data class TurretRegulatorParams(
 @Config
 internal object TURRET_CONFIG {
     @JvmField
-    var REGULATOR = TurretRegulatorParams(250.0, 0.0, 0.0, 13.5)
+    var REGULATOR = TurretRegulatorParams(500.0, 0.0, 0.0, 13.5)
 
     @JvmField
     var PULLEY_VELOCITY = 0.0
@@ -99,9 +100,9 @@ internal object TURRET_CONFIG {
     @JvmField
     var TURRET_POINTS = arrayListOf(
 //        TurretPoint(1.916, 1530.0, 0.96,)
-        TurretPoint(0.776, 1360.0, 0.67,  7.62 - 6.95),
-        TurretPoint(1.249, 1420.0, 0.85, 6.2 - 5.45),
-        TurretPoint(1.795, 1520.0, 0.96, 6.0 - 5.2),
+        TurretPoint(0.745, 1360.0, 0.67, 7.62 - 6.95),
+        TurretPoint(1.257, 1400.0, 0.85, 3.08 - 2.5),
+        TurretPoint(1.804, 1520.0, 0.96, 6.0 - 5.2),
 //        TurretPoint(1.45, 1420.0, 0.88, 1.0),
 //        TurretPoint(2.22, 1620.0, 0.96, 1.0)
     )
@@ -110,7 +111,7 @@ internal object TURRET_CONFIG {
     var PULLEY_VELOCITY_COMPENSATE_K = 1.0
 
     @JvmField
-    var HEADING_ANGULAR_VELOCITY_COMPENSATE_K = 0.0//0.12
+    var HEADING_ANGULAR_VELOCITY_COMPENSATE_K = 0.12//0.12
 
     @JvmField
     var HEADING_FEED_FORWARD = 0.0//10.0
@@ -125,10 +126,16 @@ internal object TURRET_CONFIG {
     var OFFSET_ALPHA = 0.6235987755982988
 
     @JvmField
-    var FEED_FORWARD_SENS = 0.001
+    var FEED_FORWARD_SENS = 0.01
 
     @JvmField
     var SHUTTING_CALCULATE_STEPS = 2
+
+    @JvmField
+    var SHUTTING_THRESHOLD = 80.0
+
+    @JvmField
+    var SHUTTING_UP_POWER = 1.0
 }
 
 class TurretPoint(
@@ -227,7 +234,7 @@ fun attachTurret(collector: Collector) {
 //        )
 
 //        motor.velocity = TURRET_CONFIG.PULLEY_VELOCITY
-
+//
 //        turretAngleServo.position = clamp(
 //            TURRET_CONFIG.TURRET_ANGLE, TURRET_CONFIG.SERVO_MIN_ANGLE,
 //            TURRET_CONFIG.SERVO_MAX_ANGLE
@@ -260,7 +267,7 @@ fun attachTurret(collector: Collector) {
         collector.telemetry.drawCircle(hiveFacePoint, 0.05, Color.BLACK)
 
         val robotInNonShootingArea =
-            turretPoint.x in -TURRET_CONFIG.HIVE_FACE_POINT.x..TURRET_CONFIG.HIVE_FACE_POINT.x
+            turretPoint.x in -TURRET_CONFIG.HIVE_FACE_POINT.x + shootGamepadOffset.x..TURRET_CONFIG.HIVE_FACE_POINT.x + shootGamepadOffset.x
 
         val robotCalcPoint =
             if (robotInNonShootingArea) Vec(hiveFacePoint.x, turretPoint.y) else turretPoint
@@ -358,10 +365,22 @@ fun attachTurret(collector: Collector) {
 
         val rawL = pulleyErr.l()
 
-        val calc = calcPont(clamp(rawL, TURRET_CONFIG.TURRET_POINTS.first().l, TURRET_CONFIG.TURRET_POINTS.last().l))
+        val calc = calcPont(
+            clamp(
+                rawL,
+                TURRET_CONFIG.TURRET_POINTS.first().l,
+                TURRET_CONFIG.TURRET_POINTS.last().l
+            )
+        )
 
         targetPulleyVelocity = calc.velocity
         targetTurretAngle = calc.angle
+
+//        targetPulleyVelocity = TURRET_CONFIG.PULLEY_VELOCITY
+//        targetTurretAngle = clamp(
+//            TURRET_CONFIG.TURRET_ANGLE, TURRET_CONFIG.SERVO_MIN_ANGLE,
+//            TURRET_CONFIG.SERVO_MAX_ANGLE
+//        )
 
         turretAngleServo.position = clamp(
             targetTurretAngle,
@@ -369,7 +388,14 @@ fun attachTurret(collector: Collector) {
             TURRET_CONFIG.SERVO_MAX_ANGLE
         )
 
-        motor.velocity = targetPulleyVelocity
+        val motorVelocity = motor.velocity
+
+//        if (targetPulleyVelocity - motorVelocity > TURRET_CONFIG.SHUTTING_THRESHOLD)
+//            motor.power = TURRET_CONFIG.SHUTTING_UP_POWER
+//        else if(motorVelocity - targetPulleyVelocity > TURRET_CONFIG.SHUTTING_THRESHOLD)
+//            motor.power = -TURRET_CONFIG.SHUTTING_UP_POWER
+//        else
+            motor.velocity = targetPulleyVelocity
 
         turretAtTarget =
             (motor.velocity - targetPulleyVelocity).absoluteValue < TURRET_CONFIG.PULLEY_AT_TARGET_SENS
@@ -378,7 +404,7 @@ fun attachTurret(collector: Collector) {
 
         turretRotateServo.position = clamp(
             (turretRotate - odometry.pos.angle + PI).angle +
-                    (if (odometry.angularVel.absoluteValue > TURRET_CONFIG.FEED_FORWARD_SENS)
+                    (if (odometry.angularVel.absoluteValue > TURRET_CONFIG.FEED_FORWARD_SENS && collector.runMode == RunMode.AUTO)
                         -odometry.angularVel * TURRET_CONFIG.HEADING_ANGULAR_VELOCITY_COMPENSATE_K
                     else 0.0) +
                     (if (turretOldRotate != null && (turretRotate - turretOldRotate!!).toDouble().absoluteValue > TURRET_CONFIG.FEED_FORWARD_SENS)
@@ -389,7 +415,7 @@ fun attachTurret(collector: Collector) {
         turretOldRotate = turretRotate
 
         collector.telemetry.addData("raw turret l", rawL)
-        collector.telemetry.addData("target pulley velocity", TURRET_CONFIG.PULLEY_VELOCITY)
-        collector.telemetry.addData("pulley velocity", motor.velocity)
+        collector.telemetry.addData("target pulley velocity", targetPulleyVelocity)
+        collector.telemetry.addData("pulley velocity", motorVelocity)
     }
 }
