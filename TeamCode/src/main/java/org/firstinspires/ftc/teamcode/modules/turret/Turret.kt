@@ -62,7 +62,7 @@ data class TurretRegulatorParams(
 @Config
 internal object TURRET_CONFIG {
     @JvmField
-    var REGULATOR = TurretRegulatorParams(500.0, 0.0, 0.0, 13.5)
+    var REGULATOR = TurretRegulatorParams(250.0, 0.0, 0.0, 12.4)
 
     @JvmField
     var PULLEY_VELOCITY = 0.0
@@ -100,9 +100,9 @@ internal object TURRET_CONFIG {
     @JvmField
     var TURRET_POINTS = arrayListOf(
 //        TurretPoint(1.916, 1530.0, 0.96,)
-        TurretPoint(0.745, 1360.0, 0.67, 7.62 - 6.95),
-        TurretPoint(1.257, 1400.0, 0.85, 3.08 - 2.5),
-        TurretPoint(1.804, 1520.0, 0.96, 6.0 - 5.2),
+        TurretPoint(0.79, 1500.0, 0.68, 2.13 - 1.66),
+        TurretPoint(1.488, 1560.0, 0.92, 3.94 - 3.24),
+        TurretPoint(2.33, 1820.0, 0.96, 2.85 - 1.88),
 //        TurretPoint(1.45, 1420.0, 0.88, 1.0),
 //        TurretPoint(2.22, 1620.0, 0.96, 1.0)
     )
@@ -232,7 +232,7 @@ fun attachTurret(collector: Collector) {
 //            TURRET_CONFIG.REGULATOR.d,
 //            TURRET_CONFIG.REGULATOR.f
 //        )
-
+//
 //        motor.velocity = TURRET_CONFIG.PULLEY_VELOCITY
 //
 //        turretAngleServo.position = clamp(
