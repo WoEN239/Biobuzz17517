@@ -60,7 +60,8 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
         .next(FlowerShootAction(bus))
         .next(DriveAction(bus, MoveSegment(Vec(-0.803, -0.903)), DriveSegment(Pos(0.5, -0.903, -PI / 2.0))))
         .next(StartEatAction(bus))
-        .next(DriveAction(bus, MoveSegment(Vec(0.56, -1.559))))
+        .next(WaitAction(0.1))
+        .next(DriveAction(bus, MoveSegment(Vec(0.55, -1.559))))
         .next(WaitAction(1.9))
         .next(StopEatAction(bus))
         .next(DriveAction(bus, MoveSegment(Vec(1.428, -0.918))))
@@ -71,7 +72,7 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
         .next(DriveAction(bus, DriveSegment(Pos(0.260, -1.626, PI), positionWindow = 0.5),
             MoveSegment(Vec(-0.215, -1.623), positionWindow = 0.5)))
         .next(WaitAction(0.2))
-        .next(DriveAction(bus, DriveSegment(Pos(1.480, -0.4, 0.0))))
+        .next(DriveAction(bus, DriveSegment(Pos(1.450, -0.4, 0.0))))
         .next(StopEatAction(bus))
         .next(WaitAction(0.2))
         .next(ShootAction(bus))
@@ -79,7 +80,7 @@ fun rightBrickTrajectory(collector: Collector): ActionLink? {
             DriveAction(
                 bus,
                 DriveSegment(Pos(-0.972, -0.25, 0.0), positionWindow = 0.5),
-                DriveSegment(Pos(-1.276, -1.91, PI / 2.0))
+                DriveSegment(Pos(-1.276, -1.55, PI / 2.0))
             )
         )
 

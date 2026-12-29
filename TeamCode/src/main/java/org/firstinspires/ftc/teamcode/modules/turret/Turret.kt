@@ -62,7 +62,7 @@ data class TurretRegulatorParams(
 @Config
 internal object TURRET_CONFIG {
     @JvmField
-    var REGULATOR = TurretRegulatorParams(250.0, 0.0, 0.0, 12.4)
+    var REGULATOR = TurretRegulatorParams(350.0, 0.0, 0.0, 12.4)
 
     @JvmField
     var PULLEY_VELOCITY = 0.0
@@ -100,15 +100,15 @@ internal object TURRET_CONFIG {
     @JvmField
     var TURRET_POINTS = arrayListOf(
 //        TurretPoint(1.916, 1530.0, 0.96,)
-        TurretPoint(0.79, 1500.0, 0.68, 2.13 - 1.66),
-        TurretPoint(1.488, 1560.0, 0.92, 3.94 - 3.24),
-        TurretPoint(2.33, 1820.0, 0.96, 2.85 - 1.88),
+        TurretPoint(0.76, 1480.0, 0.68, 1.0),
+        TurretPoint(1.26, 1520.0, 0.91, 1.0),
+        TurretPoint(1.79, 1640.0, 0.96, 1.0),
 //        TurretPoint(1.45, 1420.0, 0.88, 1.0),
 //        TurretPoint(2.22, 1620.0, 0.96, 1.0)
     )
 
     @JvmField
-    var PULLEY_VELOCITY_COMPENSATE_K = 1.0
+    var PULLEY_VELOCITY_COMPENSATE_K = 0.0
 
     @JvmField
     var HEADING_ANGULAR_VELOCITY_COMPENSATE_K = 0.12//0.12
@@ -234,7 +234,7 @@ fun attachTurret(collector: Collector) {
 //        )
 //
 //        motor.velocity = TURRET_CONFIG.PULLEY_VELOCITY
-//
+
 //        turretAngleServo.position = clamp(
 //            TURRET_CONFIG.TURRET_ANGLE, TURRET_CONFIG.SERVO_MIN_ANGLE,
 //            TURRET_CONFIG.SERVO_MAX_ANGLE
@@ -388,14 +388,7 @@ fun attachTurret(collector: Collector) {
             TURRET_CONFIG.SERVO_MAX_ANGLE
         )
 
-        val motorVelocity = motor.velocity
-
-//        if (targetPulleyVelocity - motorVelocity > TURRET_CONFIG.SHUTTING_THRESHOLD)
-//            motor.power = TURRET_CONFIG.SHUTTING_UP_POWER
-//        else if(motorVelocity - targetPulleyVelocity > TURRET_CONFIG.SHUTTING_THRESHOLD)
-//            motor.power = -TURRET_CONFIG.SHUTTING_UP_POWER
-//        else
-            motor.velocity = targetPulleyVelocity
+        motor.velocity = targetPulleyVelocity
 
         turretAtTarget =
             (motor.velocity - targetPulleyVelocity).absoluteValue < TURRET_CONFIG.PULLEY_AT_TARGET_SENS
@@ -416,6 +409,6 @@ fun attachTurret(collector: Collector) {
 
         collector.telemetry.addData("raw turret l", rawL)
         collector.telemetry.addData("target pulley velocity", targetPulleyVelocity)
-        collector.telemetry.addData("pulley velocity", motorVelocity)
+        collector.telemetry.addData("pulley velocity", motor.velocity)
     }
 }

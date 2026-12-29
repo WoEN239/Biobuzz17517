@@ -137,8 +137,12 @@ fun attachTransfer(collector: Collector) {
             } else {
                 brushState = gamepadData.left_trigger > 0.01
 
-                if (gamepadData.right_trigger > 0.01 && (gameTimer.seconds() > 4.0 || turretConsumer()))
+                if (gamepadData.right_trigger > 0.01 && (gameTimer.seconds() > 4.0 || turretConsumer())) {
                     switchState(TransferState.SHUTTING)
+
+                    if(collector.runMode == RunMode.MANUAL)
+                        brushState = false
+                }
                 else if (brushState)
                     switchState(TransferState.EAT)
                 else

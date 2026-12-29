@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
 import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.util.ElapsedTime
 import org.firstinspires.ftc.teamcode.modules.actions.attachActionRunner
+import org.firstinspires.ftc.teamcode.modules.attachEmergencyStop
 import org.firstinspires.ftc.teamcode.modules.driveTrain.attachDriveTrain
 import org.firstinspires.ftc.teamcode.modules.driveTrain.attachOdometry
 import org.firstinspires.ftc.teamcode.modules.driveTrain.attachRunner
@@ -74,5 +75,7 @@ class Collector {
             attachRunner(this)
             attachActionRunner(this)
         }
+        else
+            attachEmergencyStop(this)
     }
 }
